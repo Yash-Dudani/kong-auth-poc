@@ -1,0 +1,106 @@
+_format_version: "3.0"
+_transform: true
+
+# ============================================
+# SERVICES - Define your backend services
+# ============================================
+services:
+  # Auth Service 
+  - name: auth-service
+    url: http://auth-service-api-1:8090  # Docker service name
+    tags: ["auth", "core"]
+    plugins:
+      # ========================================
+      # 🔒 SECURITY PLUGINS - Applied to ALL routes
+      # ========================================
+      
+      # 1. RATE LIMITING - Prevent brute force and DDoS 
+      - name: rate-limiting
+        config:
+          minute: 5                # ✅ Test limit – 5 requests/minute (429 after 5)
+          hour: 1000                # 1000 requests per hour
+          limit_by: ip              # Track by IP address
+          policy: local             # ✅ Local memory (no Redis needed)
+          fault_tolerant: true
+          hide_client_headers: false
+      
+      # 2. CORS - Cross-Origin Resource Security
+      # ⚠️ COMMENTED: Will enable when frontend is ready
+      # - name: cors
+      #   config:
+      #     origins:
+      #       - "http://localhost:3000"
+      #       - "https://yourdomain.com"
+      #     methods:
+      #       - GET
+      #       - POST
+      #       - PUT
+      #       - DELETE
+      #       - OPTIONS
+      #     headers:
+      #       - Accept
+      #       - Content-Type
+      #       - Authorization
+      #       - Cookie
+      #     exposed_headers:
+      #       - Set-Cookie
+      #       - X-RateLimit-Limit
+      #       - X-RateLimit-Remaining
+      #     credentials: true
+      #     max_age: 3600
+      #     preflight_continue: false
+      
+      # 3. BOT DETECTION - Block malicious bots
+      - name: bot-detection
+        config:
+          allow: []                          # No exceptions
+          deny:                               # Custom blocked user-agents
+            - "curl"
+            - "wget"
+            - "python-requests"
+            - "go-http-client"
+            - "scrapy"
+            - "masscan"
+            - "nikto"
+            - "sqlmap"
+          cache_size: 5000                    # Cache for performance
+
+    # ========================================
+    # ROUTES - Define access paths
+    # ========================================
+    routes:
+      # Public routes (no authentication needed)
+      - name: auth-public
+        paths:
+          - "/health"
+          - "/oauth/login"
+          - "/oauth/callback"
+        strip_path: false
+        preserve_host: false
+        protocols:
+          - http
+          - https
+        methods:
+          - GET
+          - POST
+        https_redirect_status_code: 426
+        regex_priority: 0
+      
+      # Protected routes (require valid session)
+      - name: auth-protected
+        paths:
+          - "/dashboard"
+          - "/api"
+          - "/app"
+        strip_path: false
+        preserve_host: false
+        protocols:
+          - http
+          - https
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+        https_redirect_status_code: 426
+        regex_priority: 1
